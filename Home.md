@@ -15,50 +15,87 @@ dependencies {
 }
 ```
 
+## Search Sample [⎋](#wiki-pages-box)
+
+It's worth noting that Dexplore generates a Reference Pool for each class, which contains all the strings used within that class.  
+(Reference Pool actually holds other types of references as well, but we'll discuss that later.)
+
+```java
+public class Example {
+  public void find(String apkPath) {
+    // Suppose we want to find a class that contains the string "Hello Dex".
+
+    // Create a class filter to locate the desired class.
+    ClassFilter classFilter = new ClassFilter.Builder()
+            // To narrow down the search, limit it to string references only.
+            .setReferenceTypes(ReferenceTypes.STRINGS_ONLY)
+            // Check if the class contains the string "Hello Dex" in its reference pool.
+            .setReferenceFilter(pool ->
+                    pool.contains("Hello Dex")
+            ).build();
+
+    // Load the apk into Dexplore
+    Dexplore dexplore = DexFactory.load(apkPath);
+
+    // Perform a dex search
+    MethodData result = dexplore.findClass(classFilter);
+
+    // This is our target class
+    if (result != null) Util.log("Found: " + result.clazz);  // Print the class name
+  }
+}
+```
+
+
 ## ReferencePool [⎋](#wiki-pages-box)
 
-Before start, let's talk about ReferencePool:  
-A [ReferencePool](/NeonOrbit/Dexplore/blob/main/dexplore-lib/src/main/java/io/github/neonorbit/dexplore/ReferencePool.java) 
-object holds all the References present in a dex class.
-These are basically strings, classes, methods and fields used in the source code of a java class (don't worry if it doesn't make sense now).
+Think of a ReferencePool as a container that holds all the References found in a dex class. These References primarily consist of string literals and identifiers (such as the names of classes, methods, and fields) used in the source code of that particular class.
 
 For instance, this is a `Sample` java class:
 ```Java
 public class Sample {
-  static final String TAG = "MyTag";  // String literal
+  static final String TAG = "AppInit";  // String literal
   Context context;
   public void init(Activiy activiy) {
-    if (Build.VERSION.SDK_INT < 30) {  // Field: SDK_INT
-      Util.log(getWarning());  // Method: log() and getWarning()
-    } else {
-      context = (Context) activiy;  // Type: Context
+    context = (Context) activiy;        // Type: Context
+    if (Build.VERSION.SDK_INT >= 30) {  // Field: SDK_INT
+      Util.log(getMessage());           // Method: log() and getMessage()
     }
   }
-  public static String getWarning() { 
-    return "Unsupported Android Version";  // String literal
+  public static String getMessage() { 
+    return "Congratulations";           // String literal
   }
 }
 ```
-The ReferencePool object of the `Sample` class will contain:
+The ReferencePool object of the `Sample` class will contain the follwing references:
 ```
-- Field References:   SDK_INT
-- Method References:  log(), getWarning()
-- Type References:    Context
-- String References:  "MyTag", "Unsupported Android Version"
+Field References:   SDK_INT
+Method References:  log, getMessage
+Type References:    android.content.Context
+String References:  "AppInit", "Congratulations"
 ```
-The ReferencePool object of the `init` method will contain:
+The ReferencePool object of the `init` method will contain the follwing references:
 ```
-- Field References:   SDK_INT
-- Method References:  log(), getWarning()
-- Type References:    Context
-- String References:  [EMPTY]
+Field References:   SDK_INT
+Method References:  log, getMessage
+Type References:    android.content.Context
+String References:  [EMPTY]
 ```
-The ReferencePool object of the `getWarning` method will contain:
+The ReferencePool object of the `getMessage` method will contain the follwing references:
 ```
-- Field References:   [EMPTY]
-- Method References:  [EMPTY]
-- Type References:    [EMPTY]
-- String References:  "Unsupported Android Version"
+Field References:   [EMPTY]
+Method References:  [EMPTY]
+Type References:    [EMPTY]
+String References:  "Congratulations"
+```
+
+Dexplore creates a [ReferencePool](/NeonOrbit/Dexplore/blob/main/dexplore-lib/src/main/java/io/github/neonorbit/dexplore/ReferencePool.java) object for each class, making it easier to identify a class by examining its reference pool. This simplifies the process of finding classes based on the references they contain.
+
+If you want to see the references of a class without having to decompile it, use the CLI tool:
+```Shell
+java -jar Dexplore.jar search input.apk -cls com.app.Sample -pool a  # print all the references of a class
+java -jar Dexplore.jar search input.apk -cls com.app.Sample -pool s  # print only the string references of a class
+# Refer to the CommandLine section of this wiki for further details.
 ```
 
 
@@ -116,11 +153,11 @@ public class Example {
 }
 ```
 ClassFilter API:
-- [setPackages(...)](https://neonorbit.github.io/dexplore/javadoc/io/github/neonorbit/dexplore/filter/ClassFilter.Builder.html#setPackages(java.lang.String...))
-- [skipPackages(...)](https://neonorbit.github.io/dexplore/javadoc/io/github/neonorbit/dexplore/filter/ClassFilter.Builder.html#skipPackages(java.util.List,java.util.List))
-- [setClasses(...)](https://neonorbit.github.io/dexplore/javadoc/io/github/neonorbit/dexplore/filter/ClassFilter.Builder.html#setClasses(java.lang.String...))
-- [setClassSimpleNames(...)](https://neonorbit.github.io/dexplore/javadoc/io/github/neonorbit/dexplore/filter/ClassFilter.Builder.html#setClassSimpleNames(java.lang.String...))
-- [setSourceNames(...)](https://neonorbit.github.io/dexplore/javadoc/io/github/neonorbit/dexplore/filter/ClassFilter.Builder.html#setSourceNames(java.lang.String...))
+- [setPackages(...)](https://neonorbit.github.io/dexplore/javadoc/io/github/neonorbit/dexplore/filter/ClassFilter.Builder.html#setPackages(java.lang.String...))  Search within the specified packages only
+- [skipPackages(...)](https://neonorbit.github.io/dexplore/javadoc/io/github/neonorbit/dexplore/filter/ClassFilter.Builder.html#skipPackages(java.util.List,java.util.List))  Skip the specified packages
+- [setClasses(...)](https://neonorbit.github.io/dexplore/javadoc/io/github/neonorbit/dexplore/filter/ClassFilter.Builder.html#setClasses(java.lang.String...))  Search within the specified classes only
+- [setClassSimpleNames(...)](https://neonorbit.github.io/dexplore/javadoc/io/github/neonorbit/dexplore/filter/ClassFilter.Builder.html#setClassSimpleNames(java.lang.String...))  Search within the specified class names only
+- [setSourceNames(...)](https://neonorbit.github.io/dexplore/javadoc/io/github/neonorbit/dexplore/filter/ClassFilter.Builder.html#setSourceNames(java.lang.String...))  Search within the specified source-file-names only
 - [setModifiers(...)](https://neonorbit.github.io/dexplore/javadoc/io/github/neonorbit/dexplore/filter/ClassFilter.Builder.html#setModifiers(int))
 - [skipModifiers(...)](https://neonorbit.github.io/dexplore/javadoc/io/github/neonorbit/dexplore/filter/ClassFilter.Builder.html#skipModifiers(int))
 - [setSuperClass(...)](https://neonorbit.github.io/dexplore/javadoc/io/github/neonorbit/dexplore/filter/ClassFilter.Builder.html#setSuperClass(java.lang.String))
