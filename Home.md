@@ -101,8 +101,9 @@ java -jar Dexplore.jar search input.apk -cls com.app.Sample -pool s  # print onl
 
 ## Find Classes [⎋](#wiki-pages-box)
 
-Now let's find an obfuscated class.  
-For example, we will try to find a class that contains a unique string.
+Now, let's search for an obfuscated class.  
+For example, we'll try to find a class that contains a specific string within its source code.
+
 ```Java
 package xy.z;  // obfuscated package
 public final class ObfClassAaa {  // obfuscated class
@@ -114,18 +115,23 @@ public final class ObfClassAaa {  // obfuscated class
 ```
 Note: Our target class has a unique string in its ReferencePool.
 
-Let's find it:
-
+Find the ObfClassAaa class:
 ```Java
 public class Example {
   public void find(String apkPath) {
-    // Create a ClassFilter to match ObfClassAaa
+    // Create a ClassFilter to match the ObfClassAaa class
     ClassFilter classFilter = new ClassFilter.Builder()
             // Since we will check String references only
             .setReferenceTypes(ReferenceTypes.STRINGS_ONLY)
             // Check whether the reference pool contains the unique string
             .setReferenceFilter(pool -> pool.stringsContain("appx_unique_token"))
-            // Build
+            // Search in public final classes only (our target class is 'public final')
+            .setModifiers(Modifier.PUBLIC | Modifier.FINAL)
+            // It doesn't have any interfaces (skip all classes with interfaces)
+            .setInterfaces(Collections.emptyList())
+            // It doesn't have an explicit super class, which means 'Object' is the super class.
+            .setSuperClass(Object.class.getName())
+            // To make the filter more precise, you can specify additional conditions.
             .build();
 
     // Load the apk into Dexplore
@@ -138,17 +144,14 @@ public class Example {
     if (result != null) Util.log("Found: " + result.clazz);  // In this case: xy.z.ObfClassAaa
 
 
-    // -------------------------------------------------------------------------- //
+    // -------------------------- Additional -------------------------- //
 
-    // If you want find all the classes that match the filer
-    List<ClassData> results = dexplore.findClasses(DexFilter.MATCH_ALL, classFilter, -1); // find all
+    // If you want to find all the classes that match the filter
+    List<ClassData> results = dexplore.findClasses(DexFilter.MATCH_ALL, classFilter, -1);  // find all
 
-    // If you want to make sure only one class has the unique string
-    List<ClassData> results = dexplore.findClasses(DexFilter.MATCH_ALL, classFilter, 2); // find first 2 matches
-    if (results.size() > 1) Util.log("Class is not unique");  // not unique
-
-    // Add more conditions to the ClassFilter to increase search accuracy.
-    // Read 'Find Methods' section for more details.
+    // If you want to ensure that only one class has the string "appx_unique_token".
+    List<ClassData> results = dexplore.findClasses(DexFilter.MATCH_ALL, classFilter, 2);  // find the first 2 matches
+    if (results.size() > 1) Util.log("Not unique");  // not unique
   }
 }
 ```
@@ -156,15 +159,17 @@ ClassFilter API:
 - [setPackages(...)](https://neonorbit.github.io/dexplore/javadoc/io/github/neonorbit/dexplore/filter/ClassFilter.Builder.html#setPackages(java.lang.String...))  Search within the specified packages only
 - [skipPackages(...)](https://neonorbit.github.io/dexplore/javadoc/io/github/neonorbit/dexplore/filter/ClassFilter.Builder.html#skipPackages(java.util.List,java.util.List))  Skip the specified packages
 - [setClasses(...)](https://neonorbit.github.io/dexplore/javadoc/io/github/neonorbit/dexplore/filter/ClassFilter.Builder.html#setClasses(java.lang.String...))  Search within the specified classes only
-- [setClassSimpleNames(...)](https://neonorbit.github.io/dexplore/javadoc/io/github/neonorbit/dexplore/filter/ClassFilter.Builder.html#setClassSimpleNames(java.lang.String...))  Search within the specified class names only
-- [setSourceNames(...)](https://neonorbit.github.io/dexplore/javadoc/io/github/neonorbit/dexplore/filter/ClassFilter.Builder.html#setSourceNames(java.lang.String...))  Search within the specified source-file-names only
-- [setModifiers(...)](https://neonorbit.github.io/dexplore/javadoc/io/github/neonorbit/dexplore/filter/ClassFilter.Builder.html#setModifiers(int))
-- [skipModifiers(...)](https://neonorbit.github.io/dexplore/javadoc/io/github/neonorbit/dexplore/filter/ClassFilter.Builder.html#skipModifiers(int))
-- [setSuperClass(...)](https://neonorbit.github.io/dexplore/javadoc/io/github/neonorbit/dexplore/filter/ClassFilter.Builder.html#setSuperClass(java.lang.String))
-- [setInterfaces(...)](https://neonorbit.github.io/dexplore/javadoc/io/github/neonorbit/dexplore/filter/ClassFilter.Builder.html#setInterfaces(java.util.List))
-- [setNumbers(...)](https://neonorbit.github.io/dexplore/javadoc/io/github/neonorbit/dexplore/filter/ClassFilter.Builder.html#setNumbers(java.lang.Number...))
-- [containsAnnotations(...)](https://neonorbit.github.io/dexplore/javadoc/io/github/neonorbit/dexplore/filter/ClassFilter.Builder.html#containsAnnotations(java.lang.String...))
-- [containsAnnotationValues(...)](https://neonorbit.github.io/dexplore/javadoc/io/github/neonorbit/dexplore/filter/ClassFilter.Builder.html#containsAnnotationValues(java.lang.String...))
+- [setClassSimpleNames(...)](https://neonorbit.github.io/dexplore/javadoc/io/github/neonorbit/dexplore/filter/ClassFilter.Builder.html#setClassSimpleNames(java.lang.String...))  Match classes that match with any of the specified class names.
+- [setSourceNames(...)](https://neonorbit.github.io/dexplore/javadoc/io/github/neonorbit/dexplore/filter/ClassFilter.Builder.html#setSourceNames(java.lang.String...))  Search within the specified source files only
+- [setModifiers(...)](https://neonorbit.github.io/dexplore/javadoc/io/github/neonorbit/dexplore/filter/ClassFilter.Builder.html#setModifiers(int)) Match classes with the specified class modifiers
+- [skipModifiers(...)](https://neonorbit.github.io/dexplore/javadoc/io/github/neonorbit/dexplore/filter/ClassFilter.Builder.html#skipModifiers(int)) Skip classes with the specified class modifiers
+- [setSuperClass(...)](https://neonorbit.github.io/dexplore/javadoc/io/github/neonorbit/dexplore/filter/ClassFilter.Builder.html#setSuperClass(java.lang.String)) Match classes with the specified superclass
+- [setInterfaces(...)](https://neonorbit.github.io/dexplore/javadoc/io/github/neonorbit/dexplore/filter/ClassFilter.Builder.html#setInterfaces(java.util.List)) Match classes with the specified interfaces
+- [setNumbers(...)](https://neonorbit.github.io/dexplore/javadoc/io/github/neonorbit/dexplore/filter/ClassFilter.Builder.html#setNumbers(java.lang.Number...)) Match classes that contain all the specified numbers
+- [containsAnnotations(...)](https://neonorbit.github.io/dexplore/javadoc/io/github/neonorbit/dexplore/filter/ClassFilter.Builder.html#containsAnnotations(java.lang.String...)) Match classes that contain all the specified annotations
+- [containsAnnotationValues(...)](https://neonorbit.github.io/dexplore/javadoc/io/github/neonorbit/dexplore/filter/ClassFilter.Builder.html#containsAnnotationValues(java.lang.String...)) Match classes that contain all the specified annotation values
+
+Note: The filter will match if and only if all the specified conditions are satisfied. 
 
 ## Find Methods [⎋](#wiki-pages-box)
 
