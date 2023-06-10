@@ -3,7 +3,7 @@ With Dexplore, you can locate any obfuscated classes and methods in apk/dex/odex
 You have the option to either find classes at runtime to hook with Xposed
 or perform static searches using the Dexplore CLI tool.
 
-## Dependency [⎋](#wiki-pages-box)
+## Setup [⎋](#wiki-pages-box)
 
 Add the dependency to your `build.gradle` file:
 ```Groovy
@@ -15,7 +15,7 @@ dependencies {
 }
 ```
 
-## Search Sample [⎋](#wiki-pages-box)
+## Sample [⎋](#wiki-pages-box)
 
 It's worth noting that Dexplore generates a Reference Pool for each class, which contains all the strings used within that class.  
 (Reference Pool actually holds other types of references as well, but we'll discuss that later.)
